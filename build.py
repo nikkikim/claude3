@@ -286,7 +286,7 @@ def cv_sections(lang, home_only=False):
 
 
 # the CV page is split in two scrolling columns; sections are matched by their (English or Korean) heading
-CV_LEFT = [("education", "학력"), ("affiliation", "경력"), ("professional", "심사"), ("certification", "자격")]
+CV_LEFT = [("education", "학력"), ("affiliation", "경력"), ("professional", "심사"), ("publication", "논문"), ("certification", "자격")]
 CV_RIGHT = [("award", "수상"), ("solo", "개인전"), ("group", "단체전")]
 
 
