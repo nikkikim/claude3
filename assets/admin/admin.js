@@ -350,6 +350,66 @@
       field('한국어', areaInput(function () { return d.ko.join('\n\n'); }, function (v) { d.ko = parseParas(v); }, 8)));
   }
 
+  // CV sections are edited as rows: a year column and a text column. The year is stored in front of the text
+  // ("2026 | text"); a year that repeats is shown once on the site, on the first row of its group.
+  var YEAR_PART = '(?:19|20)\\d{2}(?:\\.\\d{1,2}){0,2}\\.?(?:\\s*[-–]\\s*(?:(?:19|20)\\d{2}(?:\\.\\d{1,2}){0,2}|Current|현재|Present))?|Present|현\\s*재';
+  var ROW_RE = new RegExp('^(' + YEAR_PART + ')\\s*\\|?\\s+(.*)$'), YONLY_RE = new RegExp('^(' + YEAR_PART + ')\\s*\\|?\\s*$');
+  function parseCvRows(lines) {
+    var rows = [], cur = '';
+    lines.forEach(function (line) {
+      line = String(line).trim(); if (!line) return;
+      var m = ROW_RE.exec(line), y = YONLY_RE.exec(line);
+      if (m) { cur = m[1].trim(); rows.push({ y: cur, t: m[2].trim() }); }
+      else if (y) { cur = y[1].trim(); }                       // a bare year line: it belongs to the rows below
+      else rows.push({ y: cur, t: line });                     // no year: same group as the row above
+    });
+    return rows;
+  }
+  function cvCommit(sec) {
+    sec.items = sec._rows.filter(function (r) { return String(r.t).trim(); }).map(function (r) {
+      var y = String(r.y).trim(), t = String(r.t).trim();
+      return y ? y + ' | ' + t : t;
+    });
+    touch();
+  }
+
+  function cvSectionBody(sec) {
+    if (!sec._rows) sec._rows = parseCvRows(sec.items);
+    var rows = sec._rows;
+    var list = h('div', { class: 'cvrows' });
+    rows.forEach(function (r, k) {
+      var prev = k > 0 ? String(rows[k - 1].y).trim() : null, same = prev !== null && String(r.y).trim() !== '' && String(r.y).trim() === prev;
+      var yi = h('input', { type: 'text', class: 'cvy', value: r.y, placeholder: '연도', 'aria-label': '연도',
+        oninput: function (e) { r.y = e.target.value; cvCommit(sec); } });
+      var ta = h('textarea', { class: 'cvt', rows: 1, placeholder: '내용', 'aria-label': '내용' });
+      ta.value = r.t;
+      ta.addEventListener('input', function () { r.t = ta.value; autosize(ta); cvCommit(sec); });
+      requestAnimationFrame(function () { autosize(ta); });
+      list.append(h('div', { class: 'cvrow' + (same ? ' dup' : '') },
+        yi, ta,
+        h('div', { class: 'ctl' },
+          h('button', { class: 'btn small', 'aria-label': '위로', onclick: function () { if (moveItem(rows, k, -1)) { cvCommit(sec); renderPanel(); } } }, '↑'),
+          h('button', { class: 'btn small', 'aria-label': '아래로', onclick: function () { if (moveItem(rows, k, 1)) { cvCommit(sec); renderPanel(); } } }, '↓'),
+          h('button', { class: 'btn small danger', 'aria-label': '삭제', onclick: function () { rows.splice(k, 1); cvCommit(sec); renderPanel(); } }, '×'))));
+    });
+    var bulk = h('textarea', { rows: 4, placeholder: '2026 | 내용\n2025 | 내용\n내용 (연도 없이 쓰면 바로 위 줄과 같은 연도)' });
+    return h('div', null,
+      h('p', { class: 'hint', style: 'margin-bottom:6px' }, '연도와 내용을 따로 적어요. 같은 연도가 이어지면 사이트에는 맨 위 한 번만 나와요. (연도 칸을 비우면 바로 위 항목과 같은 연도로 묶여요. 예: 2024, 2024-현재, 현재)'),
+      list,
+      h('div', { class: 'ctl2' },
+        h('button', { class: 'btn small', onclick: function () {
+          var last = rows.length ? rows[rows.length - 1].y : '';
+          rows.push({ y: last, t: '' }); cvCommit(sec); renderPanel();
+        } }, '＋ 항목 추가')),
+      h('details', { style: 'margin-top:10px' }, h('summary', { class: 'hint' }, '여러 줄 한꺼번에 붙여넣기'),
+        h('p', { class: 'hint', style: 'margin:6px 0' }, '한 줄에 하나씩, "연도 | 내용" 형식으로 붙여넣으면 아래 항목으로 추가돼요.'),
+        bulk, h('button', { class: 'btn small', style: 'margin-top:6px', onclick: function () {
+          var add = parseCvRows(bulk.value.split('\n'));
+          if (!add.length) return;
+          add.forEach(function (r) { rows.push(r); }); cvCommit(sec); renderPanel(); toast(add.length + '개 항목을 추가했어요.');
+        } }, '항목으로 추가')));
+  }
+
   function viewCv() {
     var lang = S.cvLang, secs = S.content.cv[lang];
     var tabs = h('div', { class: 'tabs' }, [['en', '영어'], ['ko', '한국어']].map(function (t) {
@@ -363,10 +423,10 @@
           h('button', { class: 'btn small danger', onclick: function () { if (confirm('이 섹션을 삭제할까요?')) { secs.splice(i, 1); renderPanel(); touch(); } } }, '삭제')),
         field('섹션 제목', textInput(sec, 'heading')),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!sec.home, onchange: function (e) { sec.home = e.target.checked; touch(); } }), '홈 오른쪽에 보여주기'),
-        field('항목 (한 줄에 하나)', areaInput(function () { return sec.items.join('\n'); }, function (v) { sec.items = parseLines(v); }, 6),
-          '연도로 시작하는 줄은 왼쪽에 연도가 따로 나와요. 예) 2026 "Hyperobject", Daegu Art Factory'));
+        h('span', { class: 'm mute', style: 'display:block;margin:4px 0' }, '항목 (연도 · 내용)'),
+        cvSectionBody(sec));
     });
-    return h('div', null, h('h2', null, '이력 CV'), h('p', { class: 'lead' }, '영어와 한국어 이력은 따로 관리돼요.'),
+    return h('div', null, h('h2', null, '이력 CV'), h('p', { class: 'lead' }, '영어와 한국어 이력은 따로 관리돼요. 모든 섹션이 연도와 내용을 따로 적는 방식이에요.'),
       tabs, cards, h('button', { class: 'btn', onclick: function () { secs.push({ heading: '', items: [], home: false }); renderPanel(); touch(); } }, '＋ 섹션 추가'));
   }
 

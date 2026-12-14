@@ -245,10 +245,10 @@ def md(text):
     return "".join(blocks)
 
 
-YEAR_RE = re.compile(
-    r"^((?:19|20)\d{2}(?:\.\d{1,2}){0,2}\.?(?:\s*[-–]\s*(?:(?:19|20)\d{2}(?:\.\d{1,2}){0,2}|Current|현재|Present))?"
-    r"|Present|현\s*재)\s*\|?\s+(.*)$"
-)
+YEAR_PART = (r"(?:19|20)\d{2}(?:\.\d{1,2}){0,2}\.?(?:\s*[-–]\s*(?:(?:19|20)\d{2}(?:\.\d{1,2}){0,2}|Current|현재|Present))?"
+             r"|Present|현\s*재")
+YEAR_RE = re.compile(r"^(" + YEAR_PART + r")\s*\|?\s+(.*)$")          # "2026 | text" (or "2026 text")
+YEAR_ONLY_RE = re.compile(r"^(" + YEAR_PART + r")\s*\|?\s*$")        # a line holding only a year
 
 
 MONTH_RANGE_RE = re.compile(r"^((?:19|20)\d{2})\.\d{1,2}\s*-\s*(?:((?:19|20)\d{2})\.\d{1,2}|(현재))$")
@@ -266,10 +266,26 @@ def year_only(date):
 
 
 def cv_rows(items):
-    out = []
+    """CV lines -> rows with the year in its own column. A year that repeats is shown once, on the first row of its group;
+    a line holding only a year applies to the row that follows it."""
+    out, pending, shown = [], "", None
     for line in items:
         m = YEAR_RE.match(line)
-        y, rest = (year_only(m.group(1)), m.group(2)) if m else ("", line)
+        if m:
+            y, rest = year_only(m.group(1).strip()), m.group(2)
+        else:
+            ym = YEAR_ONLY_RE.match(line)
+            if ym:
+                pending = year_only(ym.group(1).strip())
+                continue
+            y, rest = "", line
+        if not y and pending:
+            y = pending
+        pending = ""
+        if y and y == shown:
+            y = ""
+        elif y:
+            shown = y
         cls = "cv-row range" if len(y) > 12 else "cv-row"
         out.append(f'<div class="{cls}"><span class="y">{esc(y)}</span><span>{esc(rest)}</span></div>')
     return "".join(out)
