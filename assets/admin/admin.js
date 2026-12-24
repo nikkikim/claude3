@@ -992,6 +992,22 @@
     return h('div', null, h('h2', null, '설정'), h('p', { class: 'lead' }, '이 기기와 저장소 연결에 관한 설정이에요.'), tokenCard, advCard);
   }
 
+  // the live site shown inside the admin instead of a new tab (GoatCounter's own dashboard refuses to be framed)
+  function closeEmbed() { var e = $('#embed'); if (e) e.remove(); }
+  function openEmbed(url, title) {
+    closeEmbed();
+    var frame = h('iframe', { src: url, title: title, referrerpolicy: 'no-referrer-when-downgrade',
+      sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox' });
+    var box = h('div', { id: 'embed', class: 'embed', role: 'dialog', 'aria-label': title },
+      h('div', { class: 'ebar' }, h('b', null, title),
+        h('span', { class: 'hint' }, '화면이 비어 있거나 로그인이 안 되면 "새 탭에서 열기"를 눌러주세요.'),
+        h('a', { class: 'btn small', href: url, target: '_blank', rel: 'noopener' }, '새 탭에서 열기 ↗'),
+        h('button', { class: 'btn small', onclick: closeEmbed }, '닫기')),
+      frame);
+    document.body.append(box);
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeEmbed(); });
+
   // ---------------------------------------------------------------- shell
   function renderPanel() {
     var p = $('#panel'); if (!p) return;
@@ -1076,7 +1092,7 @@
           h('span', { class: 'm mute', id: 'dirtyinfo' }, ''),
           h('button', { class: 'btn small', id: 'discard', onclick: discard }, '변경 버리기'),
           h('button', { class: 'btn primary', id: 'publish', onclick: publish }, '게시하기'),
-          h('a', { class: 'btn small', href: 'https://www.dasulkim.com/', target: '_blank', rel: 'noopener' }, '사이트 보기 ↗'),
+          h('button', { class: 'btn small', onclick: function () { openEmbed(new URL('../', location.href).href, '라이브 사이트'); } }, '사이트 보기'),
           h('button', { class: 'btn small', onclick: lock }, '잠그기'))),
       h('div', { class: 'build', id: 'build' }),
       h('div', { class: 'body' }, nav, h('main', { class: 'panel', id: 'panel' })));
