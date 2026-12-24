@@ -70,6 +70,8 @@ input:focus,textarea:focus,select:focus{border-color:#4b8bdc;outline:0}
 .side button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:8px 20px}
 .side button:hover{background:#f6f9fd}
 .side button.on{background:var(--hl)}
+.side button.off span:first-child{color:var(--mute)}
+.side .sep{height:1px;background:var(--line);margin:10px 20px}
 .side .dot{width:7px;height:7px;border-radius:50%;background:var(--fg)}
 .panel{padding:20px 24px 80px;min-width:0;max-width:980px}
 .panel h2{font-size:18px;letter-spacing:-.01em;margin-bottom:4px}
@@ -182,6 +184,7 @@ a.btn{text-decoration:none}
   .body{grid-template-columns:1fr}
   .side{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0}
   .side button{width:auto;white-space:nowrap;gap:8px;padding:10px 14px}
+  .side .sep{width:1px;height:auto;margin:8px 4px;flex:none}
   .panel{padding:16px 14px 80px}
   .row2,.row3{grid-template-columns:1fr}
   .bar{padding:10px 14px;flex-wrap:wrap}

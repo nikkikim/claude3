@@ -81,7 +81,18 @@
     content: null, origSer: null, deletedWorks: [], build: null, media: null
   };
   var KEYS = ['works', 'site', 'pages', 'bio', 'statement', 'cv', 'texts'];
-  var VIEWS = [['works', '작품'], ['pages', '메뉴·페이지'], ['media', '파비콘·미리보기'], ['seo', '검색·홍보'], ['stats', '방문 통계'], ['settings', '설정'], ['site', '사이트 정보'], ['bio', '소개 Bio'], ['statement', '작가노트'], ['cv', '이력 CV'], ['texts', '글 Texts']];
+  var TOOLS = [['pages', '메뉴·페이지'], ['media', '파비콘·미리보기'], ['seo', '검색·홍보'], ['stats', '방문 통계'], ['settings', '설정']];
+  var PAGE_LABEL = { bio: '소개 Bio', statement: '작가노트', works: '작품', cv: '이력 CV', texts: '글 Texts', contact: '연락 · 사이트 정보' };
+  var PAGE_VIEW = { bio: 'bio', statement: 'statement', works: 'works', cv: 'cv', texts: 'texts', contact: 'site' };
+  // the left menu mirrors the website menu: same pages, same order (pages added in 메뉴·페이지 follow along)
+  function navItems() {
+    var out = [];
+    (S.content && S.content.pages ? S.content.pages : []).forEach(function (p) {
+      if (p.type === 'builtin') out.push({ k: PAGE_VIEW[p.id], label: PAGE_LABEL[p.id] || p.title_en, off: p.status !== 'menu' });
+      else out.push({ k: 'page:' + p.id, label: p.title_ko || p.title_en || '(새 페이지)', off: p.status !== 'menu' });
+    });
+    return out;
+  }
   var RESERVED = ['bio', 'statement', 'works', 'cv', 'texts', 'contact', 'admin', 'assets', 'content', 'index', '404', 'sitemap', 'robots', 'favicon', 'cname', 'node_modules'];
   var FAV_FILES = ['assets/favicon.ico', 'assets/favicon-32.png', 'assets/favicon-192.png', 'assets/apple-touch-icon.png'];
   var OG_FILE = 'assets/og.jpg';
@@ -1002,11 +1013,29 @@
   function refreshNav() {
     var ck = changedKeys();
     var imgs = pendingImages() > 0 || pendingDeletes() > 0;
+    var nav = $('.side');
+    if (nav) {
+      var sig = navItems().map(function (i) { return i.k + '|' + i.label + '|' + i.off; }).join(';');
+      if (nav.dataset.sig !== sig) buildNav(nav);
+    }
     Array.prototype.forEach.call(document.querySelectorAll('.side button'), function (b) {
       var k = b.dataset.k;
-      b.classList.toggle('on', k === S.view);
+      b.classList.toggle('on', k.indexOf('page:') === 0 ? (S.view === 'pages' && S.psel === k.slice(5)) : (k === S.view && !(k === 'pages' && S.psel && S.content.pages.some(function (p) { return p.id === S.psel && p.type !== 'builtin'; }))));
       var d = b.querySelector('.dot'); if (d) d.style.display = (ck.indexOf(k) >= 0 || (k === 'works' && imgs) || (k === 'media' && mediaPending() > 0)) ? '' : 'none';
     });
+  }
+  function buildNav(nav) {
+    function item(k, label, off) {
+      return h('button', { 'data-k': k, class: off ? 'off' : '', onclick: function () {
+        if (k.indexOf('page:') === 0) { S.view = 'pages'; S.psel = k.slice(5); }
+        else { S.view = k; S.psel = null; }
+        S.sel = null; renderPanel(); window.scrollTo(0, 0);
+      } }, h('span', null, label), h('span', { class: 'dot', style: 'display:none' }));
+    }
+    var items = navItems();
+    nav.dataset.sig = items.map(function (i) { return i.k + '|' + i.label + '|' + i.off; }).join(';');
+    nav.replaceChildren.apply(nav, items.map(function (i) { return item(i.k, i.label, i.off); })
+      .concat([h('div', { class: 'sep', 'aria-hidden': 'true' })], TOOLS.map(function (t) { return item(t[0], t[1], false); })));
   }
   function summary() {
     var names = { works: '작품', site: '사이트 정보', pages: '메뉴·페이지', bio: '소개', statement: '작가노트', cv: 'CV', texts: '글' };
@@ -1038,10 +1067,8 @@
 
   function renderMain() {
     var app = $('#app'); app.replaceChildren();
-    var nav = h('nav', { class: 'side', 'aria-label': '메뉴' }, VIEWS.map(function (v) {
-      return h('button', { 'data-k': v[0], onclick: function () { S.view = v[0]; S.sel = null; S.psel = null; renderPanel(); window.scrollTo(0, 0); } },
-        h('span', null, v[1]), h('span', { class: 'dot', style: 'display:none' }));
-    }));
+    var nav = h('nav', { class: 'side', 'aria-label': '메뉴' });
+    buildNav(nav);
     app.append(
       h('header', { class: 'bar' },
         h('div', { class: 'title' }, h('b', null, '사이트 관리'), h('span', { class: 'm mute' }, cfg.owner + '/' + cfg.repo + ' · ' + cfg.branch)),
